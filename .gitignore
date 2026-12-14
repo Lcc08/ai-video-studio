@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+node_modules/
+skills/
+.tmp/
+output.mp4
+*.mp4
+!examples/*.mp4
+.DS_Store
+*.egg-info/

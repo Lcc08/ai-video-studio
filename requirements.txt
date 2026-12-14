@@ -1,0 +1,5 @@
+edge-tts>=7.0
+# 可选：鼓点检测 avs beats
+# librosa>=0.10
+# 可选：WhisperX 字幕打轴
+# whisperx>=3.8

@@ -1,9 +1,75 @@
-# AI Video Studio — 动效视频工具清单
+# AI Video Studio
 
-把 Muse 改造成动效工作室的 20 个开源工具：从分镜、3D 物理到踩点配乐一条龙。
-本清单于 2026-12-07 在 Linux 环境实际安装验证过一遍，版本号为当时实测版本。
+**一条命令，把文案变成带配音、字幕、配乐的短视频。**
 
-## 工具清单
+写好文案，剩下的交给它：逐句 AI 配音、字幕自动对齐烧录、配图缓推运镜、
+背景音乐自动压低。适合做口播短视频、产品介绍、朋友圈/公众号配视频，
+不用打开剪辑软件。
+
+```bash
+avs create --script 文案.txt --images ./photos --bgm 音乐.mp3 --out 成片.mp4
+```
+
+## 功能
+
+- **文案成片** `avs create`：文案按句切分，逐句配音（Edge-TTS，多种中文音色），
+  字幕按配音时长精确对齐并烧录进画面。
+- **配图运镜**：给一个图片文件夹，每句轮换一张，带缓慢推进的 Ken Burns 效果；
+  不给图片则用纯色背景。
+- **背景音乐**：自动循环、压低音量不盖人声、结尾淡出。
+- **多比例输出**：9:16 竖屏 / 16:9 横屏 / 1:1 / 4:5，一条命令切换。
+- **鼓点检测** `avs beats 音乐.mp3`：输出 BPM 和每个鼓点的时间戳，给动画卡点用。
+- **环境自检** `avs doctor`：一眼看清本机哪些工具装齐了、缺什么、怎么装。
+- **音色列表** `avs voices`：常用中文配音音色。
+
+## 快速开始
+
+环境要求：Python 3.10+、FFmpeg（配音需要联网）。
+
+```bash
+git clone https://github.com/Lcc08/ai-video-studio.git
+cd ai-video-studio
+pip install -e .
+avs doctor          # 检查环境
+avs create --script examples/script.txt --out output.mp4
+```
+
+常用参数：
+
+| 参数 | 说明 | 默认 |
+|------|------|------|
+| `--script` | 文案文件（一行一句效果最好） | — |
+| `--text` | 直接传入文案文本 | — |
+| `--images` | 配图文件或图片文件夹 | 纯色背景 |
+| `--bgm` | 背景音乐文件 | 无 |
+| `--voice` | 配音音色（`avs voices` 查看） | xiaoxiao |
+| `--rate` | 语速，如 `+10%` | +0% |
+| `--ratio` | 9:16 / 16:9 / 1:1 / 4:5 | 9:16 |
+| `--out` | 输出路径 | output.mp4 |
+
+可选功能：
+
+```bash
+pip install -e ".[beats]"       # 鼓点检测（librosa）
+pip install -e ".[subtitles]"   # WhisperX 字幕打轴
+```
+
+## 它是怎么工作的
+
+```
+文案 ──切句──▶ 逐句配音（Edge-TTS）──▶ 按时长生成字幕（SRT）
+                                            │
+配图 ──缓推运镜（FFmpeg zoompan）──▶ 场景拼接 ──▶ 字幕烧录 + 配音/配乐混音 ──▶ MP4
+```
+
+源码在 `src/ai_video_studio/`：`cli.py` 命令行、`tts.py` 配音、
+`subtitles.py` 切句与字幕、`render.py` FFmpeg 合成、`beats.py` 鼓点、
+`doctor.py` 环境自检。测试：`python -m unittest discover -s tests`。
+
+## 工具生态：20 个开源动效工具
+
+本项目站在开源工具的肩膀上。下面这套组合覆盖分镜、3D、动效、配乐、字幕全流程，
+2026-12-07 已在 Linux 环境逐个安装验证。想装全套，运行仓库里的 `install.sh`。
 
 | # | 工具 | 干什么用 | 仓库 |
 |---|------|----------|------|
@@ -28,71 +94,28 @@
 | 19 | WhisperX | 自动精准打轴字幕（支持多语言） | https://github.com/m-bain/whisperX |
 | 20 | FFmpeg | 格式转换与无损导出 | https://github.com/FFmpeg/FFmpeg |
 
-## 安装说明
+安装全套的注意事项（实测踩过的坑）：
 
-环境要求：Node.js 20+、Python 3.12、git。全部装完约需预留 10GB 磁盘（主要是 WhisperX 带的 torch）。
+- hairline 的真实 npm 包名是 `@lucasmarkes/hairline`，裸名 `hairline` 是另一个 CSS 工具，别装错。
+- Remotion 的 CLI 在 `@remotion/cli` 包里，和 `remotion` 本体分开装。
+- Remotion Skills 仓库名是 `remotion-dev/skills`，官方装法 `npx remotion skills add`。
+- WhisperX 带 torch 体积大，`/tmp` 空间不够会装失败；先 `export TMPDIR=$PWD/.tmp` 再装。
+- Openverse 不用装，公共 API 匿名可用（100 次/分钟、1000 次/天）。
 
-一键安装（Linux / macOS）：
+## 路线图
 
-```bash
-bash install.sh
-```
+- [ ] WhisperX 给已有视频自动打字幕（`avs subtitle 视频.mp4`）
+- [ ] 模板系统：标题卡、结尾卡、品牌水印
+- [ ] 鼓点卡点转场：场景切换自动对齐 `avs beats` 的鼓点
+- [ ] Remotion 渲染后端：更丰富的动效模板
 
-脚本会依次完成下面四步，也可以照着手动装。
+## 反馈与贡献
 
-### 1. Node 包（动效 / 3D / 视频引擎）
+用的时候遇到问题或想要新功能，欢迎到
+[Issues](https://github.com/Lcc08/ai-video-studio/issues) 反馈，
+附上运行命令和报错信息。参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-```bash
-npm install motion@15.0.1 @lucasmarkes/hairline@0.5.1 gsap@3.15.1 lottie-web@5.13.0 \
-  three@0.187.0 @react-three/rapier@2.2.0 @react-three/postprocessing@3.2.2 \
-  three.quarks@0.18.0 tweakpane@4.0.5 remotion@4.0.548 @remotion/cli@4.0.548
-```
+## 许可证
 
-注意两个坑：
-
-- hairline 的真实包名是 `@lucasmarkes/hairline`。npm 上裸名的 `hairline` 是另一个 CSS 极细线工具，别装错。
-- `remotion` 包本身不带命令行，CLI 在 `@remotion/cli` 里，两个都要装。
-
-### 2. Python 包（公式动画 / 鼓点 / 字幕）
-
-```bash
-python3 -m venv venv
-./venv/bin/pip install manim==0.22.1 librosa==1.0.1 whisperx==3.8.6
-```
-
-- Manim 需要系统库 libcairo2-dev、libpango1.0-dev、libffi-dev（Debian/Ubuntu 用 apt 装）。
-- WhisperX 会带入 torch，体积大，装的时候 /tmp 空间不够会失败；可以先 `export TMPDIR=$PWD/.tmp && mkdir -p .tmp` 再装。
-- WhisperX 首次使用会自动下载 Whisper 模型（几百 MB），安装阶段不下。
-
-### 3. Agent 技能（4 个，clone 下来用）
-
-```bash
-mkdir -p skills
-git clone https://github.com/lottiefiles/motion-design-skill skills/motion-design-skill
-git clone https://github.com/remotion-dev/skills skills/remotion-skills
-git clone https://github.com/wheresryan22/anatomy skills/anatomy
-git clone https://github.com/annnguyentt/anatomy-reveal-skill skills/anatomy-reveal
-```
-
-- Remotion Skills 的官方装法也可以用 `npx remotion skills add`。注意仓库名是 `remotion-dev/skills`，`remotion-dev/remotion-skills` 不存在。
-- anatomy / anatomy-reveal 出片需要 Chrome/Chromium；anatomy-reveal 另外需要 ImageMagick 7（`magick` 命令）和 ffmpeg。
-
-### 4. 系统工具
-
-- FFmpeg：`sudo apt install ffmpeg`（或官网下载）。验证：`ffmpeg -version`。
-- Blender：源码编译太重，直接下官方二进制包解压即用：https://www.blender.org/download/ （实测 5.3.0 Linux 包，无头模式可跑）。
-- Openverse：不用装，公共 API 匿名可用（限流 100 次/分钟、1000 次/天）。例：
-  `curl "https://api.openverse.org/v1/audio/?q=piano&page_size=1"`
-
-## 一条龙用法
-
-1. 分镜与节奏：motion-design-skill 定动画法则和缓动，librosa 抓鼓点定卡点。
-2. 画面动起来：Motion / GSAP 做转场，Three.js + rapier + postprocessing + quarks 做 3D 场景、物理、后期和粒子，Blender 做角色动画，Manim 做公式几何，hairline / anatomy 系列做线条与拆解展示，Lottie 放轻量矢量动画。
-3. 拼成视频：Remotion（配合 Remotion Skills）编程合成，Tweakpane 实时调参。
-4. 配乐与字幕：Openverse 找免费音乐音效，WhisperX 自动打轴字幕。
-5. 导出：FFmpeg 转码、无损导出。
-
-## 说明
-
-- 本仓库只做清单与安装说明，工具版权归各原仓库所有，使用前请看各自的 LICENSE。
-- 无 GPU 也能跑，只是 WhisperX 转录、Blender 渲染会慢；大视频建议上 GPU。
+[MIT](LICENSE)。工具生态表中各工具的版权归其原仓库所有，使用前请看各自的 LICENSE。
